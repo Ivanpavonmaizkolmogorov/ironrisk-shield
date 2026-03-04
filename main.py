@@ -9,7 +9,7 @@ from fastapi import FastAPI
 from fastapi.staticfiles import StaticFiles
 
 from core.config import HOST, PORT
-from webhooks.routes import router as webhook_router
+from webhooks.routes import router as webhook_router, api_router
 
 # --- FastAPI App ---
 app = FastAPI(
@@ -20,6 +20,7 @@ app = FastAPI(
 
 # Registrar rutas
 app.include_router(webhook_router)
+app.include_router(api_router)
 
 # Servir landing page como archivos estáticos
 app.mount("/", StaticFiles(directory="landing", html=True), name="landing")
