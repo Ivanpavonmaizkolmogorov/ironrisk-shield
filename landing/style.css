@@ -52,6 +52,7 @@ nav {
     font-weight: 700;
     background: linear-gradient(135deg, var(--gradient-start), var(--gradient-end));
     -webkit-background-clip: text;
+    background-clip: text;
     -webkit-text-fill-color: transparent;
 }
 
@@ -112,6 +113,7 @@ nav a:hover {
     line-height: 1.15;
     background: linear-gradient(135deg, var(--text-bright), var(--accent-light));
     -webkit-background-clip: text;
+    background-clip: text;
     -webkit-text-fill-color: transparent;
     animation: fadeInUp 0.6s ease-out 0.1s both;
 }
@@ -214,6 +216,7 @@ nav a:hover {
     margin-bottom: 3rem;
     background: linear-gradient(135deg, var(--text-bright), var(--gradient-end));
     -webkit-background-clip: text;
+    background-clip: text;
     -webkit-text-fill-color: transparent;
 }
 

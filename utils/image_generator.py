@@ -63,7 +63,7 @@ def _align_right(draw, text, x_end, y, font, fill):
     draw.text((x_start, y), text, font=font, fill=fill)
     return x_start
 
-def _draw_slider_pill(img, x, y, width, height, ratio, current_val_text, limit_val_text, font_small, font_bold):
+def _draw_slider_pill(img, x, y, width, height, ratio, current_val_text, limit_val_text, font_small, font_bold, limit_top_text=""):
     """Dibuja la barra estilo píldora con gradiente, borde y slider."""
     draw = ImageDraw.Draw(img)
     
@@ -108,6 +108,9 @@ def _draw_slider_pill(img, x, y, width, height, ratio, current_val_text, limit_v
     draw_hollow.ellipse((limit_x - 5, y + height + 5, limit_x + 5, y + height + 15), fill=RED)
     
     # Textos de Límite (Alineados a la derecha del marcador)
+    if limit_top_text:
+        _align_right(draw_hollow, limit_top_text, limit_x + 10, y - 55, font_small, TEXT_DIM)
+        
     _align_right(draw_hollow, f"Límite: {limit_val_text}", limit_x + 10, y - 35, font_small, RED)
     
     limit_text_clean = str(limit_val_text).replace("-", "")
@@ -146,9 +149,11 @@ def _draw_slider_pill(img, x, y, width, height, ratio, current_val_text, limit_v
 def generate_thermometer(
     drawdown_money: float,
     max_drawdown: float,
+    dd_multiplier: float = 1.0,
     currency: str = "",
     stagnation_days: Optional[int] = None,
     stagnation_limit: Optional[int] = None,
+    stag_multiplier: float = 1.0,
     stagnation_trades: Optional[int] = None,
     system_name: str = "Sistema",
     symbol: Optional[str] = None,
@@ -157,8 +162,9 @@ def generate_thermometer(
 ) -> io.BytesIO:
     """ Generador premium de termómetros de riesgo. """
     
-    dd_ratio = drawdown_money / max_drawdown if max_drawdown > 0 else 0
-    margin = max_drawdown - drawdown_money
+    effective_max_drawdown = max_drawdown * dd_multiplier
+    dd_ratio = drawdown_money / effective_max_drawdown if effective_max_drawdown > 0 else 0
+    margin = effective_max_drawdown - drawdown_money
     has_stag = False
     
     if stagnation_days is not None and stagnation_limit is not None and stagnation_limit > 0:
@@ -214,49 +220,52 @@ def generate_thermometer(
     y += 50
 
     if balance is not None:
-        draw.text((LEFT, y), f"Balance: {balance:,.0f}   Equity: {equity:,.0f}" if equity else f"Balance: {balance:,.0f}", font=font_normal, fill=TEXT_DIM)
+        draw.text((LEFT, y), f"Balance: {balance:,.2f}   Equity: {equity:,.2f}" if equity else f"Balance: {balance:,.2f}", font=font_normal, fill=TEXT_DIM)
         y += 40
 
     y += 30
 
     # 3. DRAWDOWN SLIDER
-    current_val_txt = f"DD Actual: -{drawdown_money:,.0f}"
-    limit_val_txt = f"-{max_drawdown:,.0f}"
+    current_val_txt = f"DD Actual: -{drawdown_money:,.2f}"
+    limit_val_txt = f"-{effective_max_drawdown:,.2f}"
+    limit_top_txt = f"Base {max_drawdown:,.2f} x {dd_multiplier:g}" if dd_multiplier != 1.0 else ""
     
-    _draw_slider_pill(img, LEFT, y, BAR_W, 36, dd_ratio, current_val_txt, limit_val_txt, font_small, font_bold)
+    _draw_slider_pill(img, LEFT, y, BAR_W, 36, dd_ratio, current_val_txt, limit_val_txt, font_small, font_bold, limit_top_text=limit_top_txt)
     y += 100
 
     # 4. STAGNATION SLIDER (Opcional)
     if has_stag and stagnation_days is not None and stagnation_limit is not None:
         y += 30
-        stag_ratio = stagnation_days / stagnation_limit
+        effective_stag_limit = stagnation_limit * stag_multiplier
+        stag_ratio = stagnation_days / effective_stag_limit if effective_stag_limit > 0 else 0
         current_stag_txt = f"Actual: {stagnation_days} días"
-        limit_stag_txt = f"{stagnation_limit} días"
+        limit_stag_txt = f"{effective_stag_limit:g} días"
+        limit_stag_top = f"Base {stagnation_limit} x {stag_multiplier:g}" if stag_multiplier != 1.0 else ""
         
-        _draw_slider_pill(img, LEFT, y, BAR_W, 36, stag_ratio, current_stag_txt, limit_stag_txt, font_small, font_bold)
+        _draw_slider_pill(img, LEFT, y, BAR_W, 36, stag_ratio, current_stag_txt, limit_stag_txt, font_small, font_bold, limit_top_text=limit_stag_top)
         y += 100
 
     y += 20
 
     # 5. MARGEN TEXTO
-    draw.text((LEFT, y), f"Margen disponible: {margin:,.0f}", font=font_big, fill=TEXT_MAIN)
+    draw.text((LEFT, y), f"Margen disponible: {margin:,.2f}", font=font_big, fill=TEXT_MAIN)
     y += 50
 
     # 6. MENSAJE FINAL
     if dd_ratio >= 0.8:
-        calm = f"¡Alerta! Tu límite histórico de {max_drawdown:,.0f} está en riesgo.\nRevisa tu cuenta inmediatamente."
+        calm = f"¡Alerta! Tu límite efectivo de {effective_max_drawdown:,.2f} está en riesgo.\nRevisa tu cuenta inmediatamente."
         calm_color = RED
         badge_icon = "⚠️"
         badge_text = "ALERTA CRÍTICA"
         badge_bg = (200, 50, 50)
     elif dd_ratio >= 0.5:
-        calm = f"Precaución. Aún tienes {margin:,.0f} de margen,\npero el Drawdown es elevado."
+        calm = f"Precaución. Aún tienes {margin:,.2f} de margen,\npero el Drawdown es elevado."
         calm_color = YELLOW
         badge_icon = "⚡"
         badge_text = "DD ELEVADO"
         badge_bg = (200, 150, 0)
     else:
-        calm = f"Respira. Aún tienes {margin:,.0f} de margen antes\nde alcanzar tu límite histórico."
+        calm = f"Respira. Aún tienes {margin:,.2f} de margen antes\nde alcanzar tu límite histórico."
         calm_color = ACCENT
         badge_icon = "✅"
         badge_text = "DENTRO DEL PLAN"
